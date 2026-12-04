@@ -33,7 +33,8 @@ Run the API tests with:
 ./scripts/test.sh
 ```
 
-The script exits with a failure status if a test fails and prints `TESTS: 5/5` when all five tests pass.
+The script exits with a failure status if a test fails and prints the actual
+`TESTS: n/n` summary from the test report (currently eight tests).
 
 ## Endpoints
 
@@ -138,3 +139,25 @@ kubectl -n argocd annotate application modelgate argocd.argoproj.io/refresh=norm
 kubectl -n default rollout status deployment/modelgate --timeout=180s
 kubectl -n default get deployment modelgate -o jsonpath='{..image}'; echo
 ```
+
+## Metrics and infrastructure (M6)
+
+`GET /metrics` exposes `http_requests_total{method,route,code}` and
+`http_request_duration_seconds{method,route}`. Requests also produce JSON logs
+on stdout. Labels use route templates; unknown paths share `unmatched`.
+
+Start the local app, Prometheus, and provisioned Grafana dashboard:
+
+```bash
+docker compose -f monitoring/compose.yaml up -d --build
+```
+
+Open [ModelGate metrics](http://localhost:8080/metrics),
+[Prometheus](http://localhost:9090), and the
+[ModelGate RED dashboard](http://localhost:3000/d/modelgate-red).
+All three ports bind to localhost. Grafana's anonymous admin access is for this
+local lab stack. Its four-panel dashboard is stored in `dashboards/modelgate.json`.
+
+`infra/` describes the image, Docker network, and container using Terraform.
+Its provider lock file is committed; state and provider downloads are ignored.
+See [the M6 guide](docs/m6.md) for execution, verification, and cleanup.
