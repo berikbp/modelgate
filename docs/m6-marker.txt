@@ -1,0 +1,19 @@
+
+  M6 for berikbp/modelgate  (url checks)
+  commit dcf41e4  2026-12-04T18:53:37+05:00  M6: describe ModelGate with Terraform and pin the 
+
+  [gate ok ] Terraform in infra/: 4 .tf file(s), 3 resource block(s)
+  [gate ok ] no state in Git: no .tfstate and no .terraform/ in the tree or the history
+  [gate ok ] no credentials: no credentials in the history
+  [gate ok ] safe to run: no host access, no privileged containers, no added capabilities
+
+  [ 25/25 ] the app emits metrics
+            /metrics parses (promtool); counter(s) http_requests_total; histogram(s) http_request_duration_seconds; after the marker's requests http_requests_total +61, http_request_duration_seconds_count +61
+  [ 25/25 ] Prometheus can scrape it
+            Prometheus 3.13.3 scraped localhost:8081/metrics: up == 1, 80 samples
+  [ 25/25 ] the dashboard is real
+            dashboards/modelgate.json: 4 panels with Prometheus queries; every metric name exists in your /metrics; rate() over a counter and histogram_quantile() over a histogram
+  [ 25/25 ] the infrastructure is code
+            static checks pass; terraform init, validate, fmt -check and plan pass (plan creates 3 resource(s))
+
+SCORE: 100/100

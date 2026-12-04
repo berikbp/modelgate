@@ -2,11 +2,13 @@ from app.providers.mock import MockProvider
 from app.providers.ollama import OllamaProvider
 from app.providers.registry import ProviderRegistry
 from app.schemas import ChatRequest
+from app.metrics import add_metrics
 from fastapi import FastAPI, HTTPException
 import uvicorn
 import os
 
 app = FastAPI(title='ModelGate')
+add_metrics(app)
 provider = ProviderRegistry()
 provider.register("mock", MockProvider())
 provider.register("ollama", OllamaProvider())
