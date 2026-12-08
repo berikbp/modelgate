@@ -2,7 +2,7 @@ variable "image" {
   description = "Public ModelGate container image pinned to a full Git commit SHA."
   type        = string
   # Lowercase owner and repository. Never :latest.
-  default = "ghcr.io/berikbp/modelgate:93482e37dbf9772a45879053cb8cd8f17342c3ea"
+  default = "ghcr.io/berikbp/modelgate:b48289f6b9ac054084ef292bde4840b73935d4a5"
 }
 
 variable "internal_port" {

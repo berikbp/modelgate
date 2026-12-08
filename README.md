@@ -2,7 +2,9 @@
 
 ## Overview
 
-ModelGate is a small HTTP gateway for mock AI model inference. Clients can list available models and send a prompt to a selected model. The responses are generated locally; no provider account or API key is needed.
+ModelGate is a small HTTP gateway for mock AI model inference and optional local
+Ollama models. Clients can list available models and send a prompt to a selected
+model. The mock API runs without a provider account or API key.
 
 ## Requirements
 
@@ -10,6 +12,8 @@ ModelGate is a small HTTP gateway for mock AI model inference. Clients can list 
 - [uv](https://docs.astral.sh/uv/)
 
 ## Run
+
+See the [final demo runbook](docs/final-demo.md) for the startup and verification sequence.
 
 Start the service on the default port, 8080:
 
@@ -27,7 +31,7 @@ Check that it is running with `curl http://localhost:8080/healthz` (or use your 
 
 ## Test
 
-Run the API tests with:
+Run the API and metrics tests:
 
 ```bash
 ./scripts/test.sh
@@ -40,8 +44,9 @@ The script exits with a failure status if a test fails and prints the actual
 
 - `GET /` returns a welcome message.
 - `GET /healthz` returns the service health status.
-- `GET /v1/models` lists the mock models.
-- `POST /v1/chat` accepts JSON such as `{"model":"GPT-4","prompt":"Hello"}` and returns a mock response.
+- `GET /v1/models` lists available models, including mock models.
+- `POST /v1/chat` accepts JSON such as `{"model":"GPT-4","prompt":"Hello"}` and returns a response from the selected provider.
+- `GET /metrics` exposes Prometheus request metrics.
 
 ## Docker
 
@@ -49,10 +54,9 @@ Build and start the image with a custom port:
 
 ```bash
 docker build --platform linux/amd64 -t modelgate:dev .
-docker run -d --name modelgate -e PORT=9090 -p 9090:9090 modelgate:dev
-curl --fail http://localhost:9090/healthz
+docker run --rm -d --name modelgate -e PORT=8080 -p 127.0.0.1:8085:8080 modelgate:dev
+curl --fail --retry 10 --retry-connrefused http://localhost:8085/healthz
 docker stop modelgate
-docker rm modelgate
 ```
 
 The runtime uses a non-root user and contains only Python, installed dependencies,
@@ -61,7 +65,7 @@ and the application. `PORT` defaults to `8080`.
 Run the Compose health check and smoke test:
 
 ```bash
-docker compose up --build --exit-code-from smoke
+MODEL_GATE_SMOKE_PORT=8081 docker compose up --build --exit-code-from smoke
 docker compose down
 ```
 
@@ -78,6 +82,11 @@ After the first publish, set the GitHub package visibility to Public so anonymou
 users and the milestone marker can pull it. The workflow needs permission to
 write packages.
 
+Kubernetes and Terraform pin the published image
+`ghcr.io/berikbp/modelgate:b48289f6b9ac054084ef292bde4840b73935d4a5`.
+The [CI publish](https://github.com/berikbp/modelgate/actions/runs/47350420297)
+includes the M6 metrics and JSON request logs.
+
 Run the official marker after publishing:
 
 ```bash
@@ -88,7 +97,7 @@ python3 /tmp/mark_m3.py --repo https://github.com/berikbp/modelgate
 ## Kubernetes (M4)
 
 See [the deployment guide](docs/m4.md) for setup, configuration, and marker commands.
-The manifests in `k8s/` deploy two replicas of the published M3 image with HTTP
+The manifests in `k8s/` deploy two replicas of the pinned image with HTTP
 health probes, resource limits, and a non-root, read-only container filesystem.
 
 The Kubernetes pull-request workflow runs the official M4 marker in a temporary
@@ -105,9 +114,10 @@ changes, `selfHeal: true` repairs manual changes such as scaling the Deployment
 or deleting the Service, and `prune: true` removes managed resources deleted
 from Git. The desired replica count is two.
 
-CI tests, builds, scans, and publishes images. To deploy, change the image in
-`k8s/deployment.yaml` to the full SHA of a successful publish, then merge the
-pull request. Argo CD deploys the change. `app-secret` is created separately
+CI tests, builds, scans, and publishes images. To deploy, update the image in
+`k8s/deployment.yaml` and `infra/variables.tf` to the full SHA of a successful
+publish, then merge the pull request. Argo CD deploys the Kubernetes change.
+`app-secret` is created separately
 and remains outside Argo CD's managed files.
 
 See [the M5 lab guide](docs/m5.md) for prerequisites, installation, takeover,
@@ -130,7 +140,7 @@ git push origin main
 For a merge commit, use `git revert -m 1 <merge-commit>` instead. For a squash
 merge, revert the squashed commit without `-m 1`.
 
-Argo CD deploys the previous version within three minutes. Do not use
+Argo CD deploys the previous version after reconciling Git. Do not use
 `kubectl rollout undo`: self-heal would put the bad version back.
 To request an immediate refresh and check the result:
 
@@ -157,6 +167,14 @@ Open [ModelGate metrics](http://localhost:8080/metrics),
 [ModelGate RED dashboard](http://localhost:3000/d/modelgate-red).
 All three ports bind to localhost. Grafana's anonymous admin access is for this
 local lab stack. Its four-panel dashboard is stored in `dashboards/modelgate.json`.
+
+The standalone server, smoke Compose stack, monitoring app, and Terraform all
+default to host port 8080. To run them alongside each other, use `PORT=8084`
+for the standalone server, `MODEL_GATE_SMOKE_PORT=8081` for smoke Compose,
+`-var=host_port=8082` for Terraform, and `8083:80` for Kubernetes port forwarding.
+Leave 8080 for the monitoring app. If a monitoring port is occupied, set
+`MODEL_GATE_MONITORING_PORT`, `PROMETHEUS_HOST_PORT`, or `GRAFANA_HOST_PORT`
+when starting that stack and use the selected port in the browser or curl.
 
 `infra/` describes the image, Docker network, and container using Terraform.
 Its provider lock file is committed; state and provider downloads are ignored.
